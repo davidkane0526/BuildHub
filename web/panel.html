@@ -1,0 +1,229 @@
+{{define "page"}}<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · BuildHub</title>
+  <link rel="stylesheet" href="/buildhub/assets/panel.css">
+  {{if eq .Section "setup"}}<script defer src="/buildhub/assets/setup.js"></script>{{end}}
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="wordmark" href="/buildhub/"><span class="mark" aria-hidden="true">B</span>BuildHub</a>
+      {{if .CSRF}}
+      <nav aria-label="主导航">
+        <a href="/buildhub/" {{if eq .Section "overview"}}aria-current="page"{{end}}>总览</a>
+        <a href="/buildhub/jobs" {{if or (eq .Section "jobs") (eq .Section "detail")}}aria-current="page"{{end}}>任务</a>
+        <a href="/buildhub/projects" {{if eq .Section "projects"}}aria-current="page"{{end}}>项目归档</a>
+      </nav>
+      {{end}}
+      <div class="actions topbar-actions">
+        <a href="{{.BackURL}}">服务器概况</a>
+        {{if .CSRF}}<a href="/buildhub/password">修改密码</a><form method="post" action="/buildhub/logout">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <button class="quiet-button" type="submit">退出</button>
+        </form>{{end}}
+      </div>
+    </div>
+  </header>
+  <main class="shell {{if or (eq .Section "login") (eq .Section "setup") (eq .Section "password")}}login-shell{{end}}">
+    {{if or (eq .Section "login") (eq .Section "setup") (eq .Section "password")}}
+    <section class="panel login">
+      <h1>{{.Title}}</h1>
+      {{if .Notice}}{{if eq .Notice "密码已更新"}}<p class="muted" role="status">{{.Notice}}</p>{{else}}<p class="notice" role="alert">{{.Notice}}</p>{{end}}{{end}}
+      {{if eq .Section "login"}}
+      <form method="post" action="/buildhub/login">
+        <label for="password">密码</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" maxlength="256">
+        <button class="primary" type="submit">登录</button>
+      </form>
+      {{else}}
+      <form method="post" action="{{if eq .Section "setup"}}/buildhub/setup{{else}}/buildhub/password{{end}}">
+        {{if .CSRF}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
+        {{if eq .Section "setup"}}
+        <input id="setup-grant" type="hidden" name="grant" value="{{.SetupGrant}}">
+        {{if not .CSRF}}
+        <fieldset class="bootstrap-fields" id="setup-token-fields">
+          <label for="token">原访问令牌</label>
+          <input id="token" name="token" type="password" autocomplete="off" maxlength="64" required>
+        </fieldset>
+        {{end}}
+        {{else}}
+        <label for="current-password">当前密码</label>
+        <input id="current-password" name="current" type="password" autocomplete="current-password" maxlength="256" required>
+        {{end}}
+        <label for="new-password">新密码</label>
+        <input id="new-password" name="password" type="password" autocomplete="new-password" aria-describedby="password-hint" minlength="15" maxlength="256" required>
+        <p id="password-hint" class="muted"><small>15 至 128 个字符，可用一句好记的话。</small></p>
+        <label for="confirm-password">确认新密码</label>
+        <input id="confirm-password" name="confirm" type="password" autocomplete="new-password" minlength="15" maxlength="256" required>
+        <button class="primary" type="submit">{{if eq .Section "setup"}}设置密码并登录{{else}}保存密码{{end}}</button>
+      </form>
+      {{end}}
+    </section>
+    {{else}}
+      <header class="page-header">
+        <div>{{if eq .Section "detail"}}<a class="breadcrumb" href="/buildhub/jobs">‹ 返回任务</a>{{end}}
+        <h1>{{.Title}}</h1></div>
+        {{if eq .Section "overview"}}<a class="button primary" href="/buildhub/jobs#new-build">提交构建</a>{{end}}
+        {{if .Detail}}{{template "status" .Detail.Status}}{{end}}
+      </header>
+      {{if .Notice}}<p class="notice" role="alert">{{.Notice}}</p>{{end}}
+      {{if eq .Section "overview"}}{{template "overview" .}}{{end}}
+      {{if eq .Section "jobs"}}{{template "jobs" .}}{{end}}
+      {{if eq .Section "detail"}}{{template "detail" .}}{{end}}
+      {{if eq .Section "projects"}}{{template "projects" .}}{{end}}
+      {{if eq .Section "message"}}<a href="/buildhub/jobs">查看任务</a>{{end}}
+    {{end}}
+  </main>
+</body>
+</html>{{end}}
+
+{{define "status"}}<span class="status {{.}}" title="{{.}}">{{status .}}</span>{{end}}
+
+{{define "overview"}}
+<section class="metrics" aria-label="资源">
+  {{range .Metrics}}
+  <div class="panel metric">
+    <h2>{{.Label}}</h2><strong>{{.Value}}</strong>
+    {{if .HasMeter}}<meter min="0" max="100" value="{{.Percent}}" aria-label="{{.Label}}使用比例">{{.Percent}}%</meter>{{end}}
+    <span class="muted">{{.Note}}</span>
+  </div>
+  {{end}}
+</section>
+<section class="panel worker" aria-label="执行队列">
+  <div><h2>执行队列</h2><span class="muted">{{if .Workers}}已配置 {{.Workers}} 台 InstaBox · {{end}}单任务执行</span></div>
+  {{if .Active}}<div class="actions"><a href="/buildhub/jobs/{{.Active.ID}}">{{.Active.Project}} / {{.Active.Target}}</a>{{template "status" .Active.Status}}</div>
+  {{else}}<span class="status idle">无运行中任务</span>{{end}}
+</section>
+<section class="panel table-panel">
+  <header class="section-heading"><h2>最近任务</h2><a href="/buildhub/jobs">查看全部</a></header>
+  {{template "job-table" .Jobs}}
+</section>
+{{end}}
+
+{{define "jobs"}}
+{{if .Choices}}
+<section class="panel" id="new-build">
+  <header class="section-heading"><h2>提交构建</h2></header>
+  <form class="form-row" method="post" action="/buildhub/jobs">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="request_key" value="{{.RequestKey}}">
+    <label>项目与目标<select name="target" required>
+      {{range .Choices}}<option value="{{.Value}}" {{if eq .Value "dkts/android"}}selected{{end}}>{{.Label}}</option>{{end}}
+    </select></label>
+    <label>分支、标签或提交<input name="ref" placeholder="main" maxlength="190"></label>
+    <button class="primary" type="submit">提交</button>
+  </form>
+</section>
+{{end}}
+<section class="panel table-panel">
+  <header class="section-heading">
+    <h2>任务记录</h2>
+    <form class="actions filters" method="get" action="/buildhub/jobs">
+      <label class="sr-only" for="project-filter">项目</label>
+      <select id="project-filter" name="project"><option value="">全部项目</option>
+        {{range .Projects}}<option value="{{.}}" {{if eq . $.Project}}selected{{end}}>{{.}}</option>{{end}}
+      </select>
+      <label class="sr-only" for="status-filter">状态</label>
+      <select id="status-filter" name="status"><option value="">全部状态</option>
+        {{range .Statuses}}<option value="{{.}}" {{if eq . $.Status}}selected{{end}}>{{status .}}</option>{{end}}
+      </select>
+      <button type="submit">筛选</button>
+    </form>
+  </header>
+  {{template "job-table" .Jobs}}
+  {{if or (gt .Page 1) .More}}<div class="pager">
+    {{if gt .Page 1}}<a href="/buildhub/jobs?page={{previous .Page}}&amp;project={{.Project}}&amp;status={{.Status}}">上一页</a>{{end}}
+    <span>第 {{.Page}} 页</span>
+    {{if .More}}<a href="/buildhub/jobs?page={{next .Page}}&amp;project={{.Project}}&amp;status={{.Status}}">下一页</a>{{end}}
+  </div>{{end}}
+</section>
+{{end}}
+
+{{define "job-table"}}
+{{if .}}<div class="table-scroll"><table>
+  <thead><tr><th scope="col">项目 / 目标</th><th scope="col">来源</th><th scope="col">状态</th><th scope="col">提交时间 <small>SGT</small></th></tr></thead>
+  <tbody>{{range .}}<tr>
+    <td><a href="/buildhub/jobs/{{.ID}}">{{.Project}} / {{.Target}}</a><small class="task-id">{{short .ID}}</small></td>
+    <td><code>{{.SourceType}}</code>{{if .CommitSHA}} <code class="muted" title="{{.CommitSHA}}">{{short .CommitSHA}}</code>{{end}}</td>
+    <td>{{template "status" .Status}}</td><td class="nowrap">{{stamp .CreatedAt}}</td>
+  </tr>{{end}}</tbody>
+</table></div>{{else}}<p class="muted empty">暂无任务</p>{{end}}
+{{end}}
+
+{{define "detail"}}
+<section class="panel">
+  <div class="section-heading"><h2>任务详情</h2><div class="actions">
+    <a class="button" href="/buildhub/jobs/{{.Detail.ID}}">刷新</a>
+    {{if cancellable .Detail}}<form method="post" action="/buildhub/jobs/{{.Detail.ID}}/cancel">
+      <input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">取消</button>
+    </form>{{end}}
+    {{if retryable .Detail}}<form method="post" action="/buildhub/jobs/{{.Detail.ID}}/retry">
+      <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="request_key" value="{{.RequestKey}}">
+      <button type="submit">重试</button>
+    </form>{{end}}
+  </div></div>
+  <dl class="metadata">
+    <div><dt>任务 ID</dt><dd><code>{{.Detail.ID}}</code></dd></div>
+    <div><dt>提交时间</dt><dd>{{stamp .Detail.CreatedAt}} SGT</dd></div>
+    {{if .Detail.CommitSHA}}<div><dt>源码 · {{.Detail.SourceType}}</dt><dd><code>{{.Detail.CommitSHA}}</code></dd></div>{{end}}
+    {{range $name,$sha := .Detail.DependencySHAs}}<div><dt>依赖 · {{$name}}</dt><dd><code>{{$sha}}</code></dd></div>{{end}}
+    {{if .Detail.DirtyHash}}<div><dt>快照 SHA-256</dt><dd><code>{{.Detail.DirtyHash}}</code></dd></div>{{end}}
+  </dl>
+  {{if .Detail.CancelRequested}}<p class="muted">已提交取消请求</p>{{end}}
+  {{if .Detail.Attempts}}<div class="attempts">{{range .Detail.Attempts}}
+  <div class="actions"><span>执行 #{{.ID}}</span>{{template "status" .Status}}<small>启动于 {{stamp .StartedAt}}</small>
+  {{if .WorkerID}}<small>实例 <code>{{.WorkerID}}</code></small>{{end}}
+  {{if .ExitCode}}<small>退出码 {{.ExitCode}}</small>{{end}}</div>{{end}}</div>{{end}}
+</section>
+<section class="panel">
+  <header class="section-heading"><h2>构建日志</h2>
+    {{if gt .LogOffset 0}}<a href="/buildhub/jobs/{{.Detail.ID}}">从头查看</a>{{end}}
+  </header>
+  {{if .Log.Log}}<pre tabindex="0">{{.Log.Log}}</pre>{{else}}<p class="muted empty">这个位置暂无日志</p>{{end}}
+  {{if ge (len .Log.Log) 65536}}<a href="/buildhub/jobs/{{.Detail.ID}}?offset={{.Log.NextOffset}}">查看下一段</a>{{end}}
+</section>
+<section class="panel table-panel">
+  <header class="section-heading"><h2>产物</h2></header>
+  {{if .Artifacts}}<div class="table-scroll"><table>
+    <thead><tr><th scope="col">文件</th><th scope="col">大小</th><th scope="col">操作</th></tr></thead>
+    <tbody>{{range .Artifacts}}<tr>
+      <td><strong>{{.Path}}</strong><small class="hash" title="{{.SHA}}">SHA-256 {{.SHA}}</small></td>
+      <td class="nowrap">{{size .Size}}</td>
+      <td>{{if eq .Location "azure"}}<a href="/buildhub/jobs/{{$.Detail.ID}}/artifacts/{{.Path}}">下载</a>{{else}}
+        <form method="post" action="/buildhub/jobs/{{$.Detail.ID}}/artifacts/{{.Path}}/retrieve">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="confirm" value="wake">
+          <small class="wake-note">回传会唤醒 InstaBox</small><button type="submit">唤醒并回传</button>
+        </form>{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>{{else}}<p class="muted empty">暂无可下载产物</p>{{end}}
+</section>
+{{end}}
+
+{{define "projects"}}
+<section class="projects" aria-label="已接入项目">
+  {{range .Choices}}<div class="panel"><h2>{{.Value}}</h2><p class="muted">{{.Label}}</p></div>{{end}}
+</section>
+<section class="panel table-panel">
+  <header class="section-heading"><h2>保留产物</h2>
+    <form class="actions filters" action="/buildhub/projects">
+      <label for="archive-project" class="sr-only">项目</label>
+      <select id="archive-project" name="project"><option value="">全部项目</option>
+        {{range .Projects}}<option value="{{.}}" {{if eq . $.Project}}selected{{end}}>{{.}}</option>{{end}}
+      </select><button type="submit">筛选</button>
+    </form>
+  </header>
+  {{if .Archived}}<div class="table-scroll"><table>
+    <thead><tr><th scope="col">产物</th><th scope="col">源码</th><th scope="col">大小</th><th scope="col">操作</th></tr></thead>
+    <tbody>{{range .Archived}}<tr>
+      <td><a href="/buildhub/jobs/{{.JobID}}">{{.Path}}</a><small>{{.Project}} / {{.Target}}</small></td>
+      <td><code>{{.Source}}</code> <code title="{{.Version}}">{{short .Version}}</code></td>
+      <td class="nowrap">{{size .Size}}</td>
+      <td>{{if eq .Location "azure"}}<a href="/buildhub/jobs/{{.JobID}}/artifacts/{{.Path}}">下载</a>
+      {{else}}<a href="/buildhub/jobs/{{.JobID}}">查看回传选项</a>{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>{{else}}<p class="muted empty">暂无已归档产物</p>{{end}}
+</section>
+{{end}}

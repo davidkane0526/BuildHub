@@ -1,0 +1,27 @@
+Port 18782
+# Replace this example address with the controller's IPv4 tailnet address.
+ListenAddress 192.0.2.10
+HostKey /etc/ssh/ssh_host_ed25519_key
+PidFile /run/buildhub-sshd/sshd.pid
+LogLevel VERBOSE
+UsePAM yes
+AllowUsers dk-build
+PubkeyAuthentication yes
+PubkeyAcceptedAlgorithms ssh-ed25519
+AuthenticationMethods publickey
+AuthorizedKeysFile /etc/ssh/buildhub-keys/%u
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+StrictModes yes
+ForceCommand /usr/local/bin/buildhub-gate
+PermitUserRC no
+PermitUserEnvironment no
+PermitTTY no
+PermitTunnel no
+X11Forwarding no
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+AllowTcpForwarding local
+PermitOpen 127.0.0.1:18781
+PermitListen none
+GatewayPorts no

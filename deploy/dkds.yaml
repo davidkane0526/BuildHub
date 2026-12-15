@@ -1,0 +1,13 @@
+project: dkds
+repo_url: https://github.com/davidkane0526/DK-Data-Studio.git
+targets:
+  android:
+    builder: android
+    auto_return_max_mib: 150
+    timeout_seconds: 5400
+    disk_free_gib_min: 3
+  linux:
+    builder: linux
+    auto_return_max_mib: 150
+    timeout_seconds: 1800
+    disk_free_gib_min: 3

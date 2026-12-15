@@ -1,0 +1,39 @@
+[Unit]
+Description=BuildHub controller
+After=local-fs.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=buildhub
+Group=buildhub
+ExecStart=/usr/local/bin/buildhubd
+RuntimeDirectory=buildhub
+RuntimeDirectoryMode=0750
+StateDirectory=buildhub
+StateDirectoryMode=0750
+UMask=0077
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=12
+Environment=GOMEMLIMIT=32MiB
+LoadCredential=instabox.key:/etc/buildhub/instabox.key
+LoadCredential=instabox.machine:/etc/buildhub/instabox.machine
+LoadCredential=dkts.yaml:/etc/buildhub/projects/dkts.yaml
+LoadCredential=dkds.yaml:/etc/buildhub/projects/dkds.yaml
+LoadCredential=web.token:/etc/buildhub/web.token
+EnvironmentFile=/etc/buildhub/web.env
+MemoryHigh=96M
+MemoryMax=120M
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

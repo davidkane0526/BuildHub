@@ -1,0 +1,4 @@
+*.sh text eol=lf
+worker/*.py text eol=lf
+deploy/*.service text eol=lf
+deploy/buildhub-sshd_config text eol=lf

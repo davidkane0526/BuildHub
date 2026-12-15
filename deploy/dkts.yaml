@@ -1,0 +1,20 @@
+project: dkts
+repo_url: https://github.com/davidkane0526/DK-Test-Studio.git
+dependency_repo_url: https://github.com/davidkane0526/DK-Data-Studio.git
+pin_file: tools/dkds-pin.json
+targets:
+  android:
+    builder: android
+    auto_return_max_mib: 150
+    timeout_seconds: 5400
+    disk_free_gib_min: 3
+  linux:
+    builder: linux
+    auto_return_max_mib: 150
+    timeout_seconds: 1800
+    disk_free_gib_min: 3
+  dkplugin:
+    builder: dkplugin
+    auto_return_max_mib: 150
+    timeout_seconds: 1800
+    disk_free_gib_min: 3

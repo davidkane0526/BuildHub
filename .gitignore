@@ -1,0 +1,8 @@
+/bin/
+/buildhub.exe
+/buildhub
+/buildhubd
+/buildhub-gate
+*.db
+*.db-shm
+*.db-wal
